@@ -907,7 +907,8 @@ void SingleFileBlockManager::LoadFreeList(Context &context) {
 	free_list.clear();
 	for (idx_t i = 0; i < free_list_count; i++) {
 		auto block = reader.Read<block_id_t>(context);
-		free_list.insert(block);
+		// the free list is written in sorted order, so every block belongs at the end
+		free_list.emplace_hint(free_list.end(), block);
 	}
 	auto multi_use_blocks_count = reader.Read<uint64_t>(context);
 	multi_use_blocks.clear();
