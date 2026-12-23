@@ -1,0 +1,32 @@
+# name: benchmark/micro/storage/attach_large_free_list.benchmark
+# description: Attach a database that has 100K blocks in its free list
+# group: [storage]
+
+name Attach Large Free List
+group micro
+subgroup storage
+
+init
+SET force_compression='uncompressed';
+ATTACH '${BENCHMARK_DIR}/attach_large_free_list.duckdb' AS free_list_db (BLOCK_SIZE 16384);
+CREATE OR REPLACE TABLE free_list_db.dropped AS SELECT range AS i FROM range(204_000_000);
+CHECKPOINT free_list_db;
+-- this table is written after the dropped one, so that the file cannot be truncated
+CREATE OR REPLACE TABLE free_list_db.kept AS SELECT range AS i FROM range(100_000);
+CHECKPOINT free_list_db;
+
+# drop in a separate step: blocks are only added to the free list once the queries that wrote them are released
+load
+DROP TABLE free_list_db.dropped;
+CHECKPOINT free_list_db;
+DETACH free_list_db;
+
+run
+ATTACH '${BENCHMARK_DIR}/attach_large_free_list.duckdb' AS free_list_db (READ_ONLY);
+SELECT free_blocks >= 100_000 FROM pragma_database_size() WHERE database_name = 'free_list_db';
+
+cleanup
+DETACH free_list_db;
+
+result I
+true
